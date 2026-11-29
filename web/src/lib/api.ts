@@ -2,6 +2,14 @@ import { useEffect } from 'react'
 
 export type Status = 'aguardando' | 'chamado' | 'atendido' | 'nao_compareceu' | 'cancelado'
 
+export const ROTULO_STATUS: Record<Status, string> = {
+  aguardando: 'Aguardando',
+  chamado: 'Chamado',
+  atendido: 'Atendido',
+  nao_compareceu: 'Não compareceu',
+  cancelado: 'Cancelado',
+}
+
 export interface Entrada {
   id: string
   nome: string

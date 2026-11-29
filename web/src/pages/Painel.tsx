@@ -2,21 +2,13 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import Cabecalho from './Cabecalho'
 import AdicionarNaFila from './AdicionarNaFila'
 import QrEntrada from './QrEntrada'
-import { api, ErroApi, formatarTelefone, minutosDesde, type Entrada, type Status, useAtualizacaoPeriodica } from '../lib/api'
+import { api, ErroApi, ROTULO_STATUS, formatarTelefone, minutosDesde, type Entrada, type Status, useAtualizacaoPeriodica } from '../lib/api'
 
-const CHAVE_TOKEN = 'fila-donana:painel'
+export const CHAVE_TOKEN = 'fila-donana:painel'
 
 interface Notificacao { tipo: 'link' | 'enviado' | 'erro'; whatsappLink: string; detalhe?: string }
 
-const ROTULO: Record<Status, string> = {
-  aguardando: 'Aguardando',
-  chamado: 'Chamado',
-  atendido: 'Atendido',
-  nao_compareceu: 'Não compareceu',
-  cancelado: 'Cancelado',
-}
-
-function Login({ aoEntrar }: { aoEntrar: (t: string) => void }) {
+export function Login({ aoEntrar }: { aoEntrar: (t: string) => void }) {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   async function enviar(e: FormEvent) {
@@ -107,6 +99,7 @@ export default function Painel() {
         <button className="botao secundario pequeno" onClick={() => setPainelAberto((p) => (p === 'qr' ? null : 'qr'))}>
           QR code
         </button>
+        <a className="botao secundario pequeno" href="/relatorio">Relatório</a>
         <button className="botao secundario pequeno" onClick={sair}>Sair</button>
       </div>
       {erro && <p className="erro" role="alert">{erro}</p>}
@@ -184,7 +177,7 @@ export default function Painel() {
           <ul>
             {finalizados.map((e) => (
               <li key={e.id}>
-                <span>{e.nome} {e.sobrenome} · {e.pessoas}p · {ROTULO[e.status]}</span>
+                <span>{e.nome} {e.sobrenome} · {e.pessoas}p · {ROTULO_STATUS[e.status]}</span>
                 {e.status === 'nao_compareceu' && (
                   <button className="botao secundario pequeno" onClick={() => mudar(e, 'aguardando')}>Voltar à fila</button>
                 )}

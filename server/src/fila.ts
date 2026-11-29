@@ -77,7 +77,8 @@ export async function listarParaPainel(): Promise<Entrada[]> {
 export async function chamar(id: string): Promise<Entrada | null> {
   const { rows } = await pool.query(
     `UPDATE entradas_fila
-     SET status = 'chamado', chamado_em = now(), vezes_chamado = vezes_chamado + 1
+     SET status = 'chamado', chamado_em = now(), vezes_chamado = vezes_chamado + 1,
+         primeiro_chamado_em = COALESCE(primeiro_chamado_em, now())
      WHERE id = $1 AND status IN ('aguardando','chamado')
      RETURNING ${CAMPOS}`,
     [id],

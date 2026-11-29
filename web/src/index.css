@@ -123,3 +123,29 @@ label.check input { margin-top: 3px; width: 18px; height: 18px; accent-color: va
 .qr-recepcao .qr { width: 280px; max-width: 80%; margin: 0 auto; background: #fff; padding: 12px; border-radius: 12px; }
 .etiqueta { margin-left: 8px; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
   background: var(--borda); color: var(--texto); padding: 2px 6px; border-radius: 6px; vertical-align: middle; }
+
+/* Relatório */
+.relatorio h1 { margin: 0; flex: 1; font-size: 1.4rem; }
+.relatorio h2 { margin: 0; font-size: 1.05rem; }
+.filtros { flex-direction: row; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+.filtros label { flex: 1 1 150px; }
+.atalhos { display: flex; gap: 8px; flex-wrap: wrap; flex-basis: 100%; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.numero { background: #fff; border: 1px solid var(--borda); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 2px; }
+.numero-titulo { font-size: 0.8rem; color: var(--discreto); text-transform: uppercase; letter-spacing: 0.04em; }
+.numero strong { font-size: 1.6rem; color: var(--laranja); }
+.graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.relatorio > .cartao { margin-bottom: 16px; }
+.barras { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.barras li { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; font-size: 0.85rem; }
+.barras-trilho { background: var(--creme); border-radius: 6px; height: 14px; overflow: hidden; }
+.barras-trilho span { display: block; height: 100%; background: var(--laranja); border-radius: 6px; min-width: 2px; }
+.barras-valor { color: var(--discreto); white-space: nowrap; }
+.tabela-rolagem { overflow-x: auto; }
+.relatorio table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.relatorio th, .relatorio td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borda); }
+.relatorio th { color: var(--discreto); font-weight: 600; white-space: nowrap; }
+.explicacao { font-size: 0.88rem; }
+.explicacao li { display: list-item; border: none; padding: 4px 0; }
+@media (max-width: 640px) { .barras li { grid-template-columns: 34px 1fr; } .barras-valor { grid-column: 2; } }
+@media print { .relatorio .cartao, .numero { box-shadow: none; break-inside: avoid; } }

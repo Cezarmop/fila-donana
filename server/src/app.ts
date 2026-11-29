@@ -8,6 +8,7 @@ import { exigirRecepcao, gerarToken, senhaConfere } from './auth.js';
 import { normalizarTelefoneBR } from './telefone.js';
 import { notificarChamada } from './notificador.js';
 import * as fila from './fila.js';
+import { gerarRelatorio } from './relatorio.js';
 
 const uuid = z.uuid();
 
@@ -31,6 +32,21 @@ const cadastroRecepcaoSchema = z.object({
 const statusSchema = z.object({
   status: z.enum(['atendido', 'nao_compareceu', 'cancelado', 'aguardando']),
 });
+
+const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use datas no formato AAAA-MM-DD')
+    // rejeita datas que não existem, como 31/02 (o Date do JS "rola" para março)
+  .refine((d) => { const t = new Date(`${d}T00:00:00Z`); return !Number.isNaN(t.getTime()) && t.toISOString().startsWith(d); }, 'Data inválida');
+const MAX_DIAS_RELATORIO = 366;
+
+/** Data de hoje (AAAA-MM-DD) no fuso do restaurante. */
+function hojeNoFuso(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: config.fusoHorario }).format(new Date());
+}
+function somarDias(d: string, dias: number): string {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + dias);
+  return t.toISOString().slice(0, 10);
+}
 
 /** `avisarMudanca` é chamado sempre que a fila muda, para atualizar as telas em tempo real. */
 export function criarApp(avisarMudanca: () => void = () => {}) {
@@ -161,6 +177,28 @@ export function criarApp(avisarMudanca: () => void = () => {}) {
     }
     avisarMudanca();
     res.json(entrada);
+  });
+
+  // Relatório de estatísticas (só a recepção). Padrão: últimos 30 dias, contando hoje.
+  app.get('/api/painel/relatorio', exigirRecepcao, async (req, res) => {
+    const ate = req.query.ate ? data.safeParse(req.query.ate) : { success: true as const, data: hojeNoFuso() };
+    const de = req.query.de
+      ? data.safeParse(req.query.de)
+      : { success: true as const, data: somarDias(ate.success ? ate.data : hojeNoFuso(), -29) };
+    if (!de.success || !ate.success) {
+      res.status(400).json({ erro: 'Datas inválidas. Use o formato AAAA-MM-DD.' });
+      return;
+    }
+    const dias = (Date.parse(ate.data) - Date.parse(de.data)) / 86_400_000;
+    if (dias < 0) {
+      res.status(400).json({ erro: 'A data inicial precisa ser antes da final.' });
+      return;
+    }
+    if (dias >= MAX_DIAS_RELATORIO) {
+      res.status(400).json({ erro: `Escolha um período de até ${MAX_DIAS_RELATORIO} dias.` });
+      return;
+    }
+    res.json(await gerarRelatorio({ de: de.data, ate: ate.data }));
   });
 
   // ---------- Site (React) ----------
