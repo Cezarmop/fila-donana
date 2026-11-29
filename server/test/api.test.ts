@@ -187,4 +187,17 @@ describe('relatório de estatísticas', () => {
     expect(depois.primeiro_chamado_em).toEqual(antes.primeiro_chamado_em);
     expect(depois.chamado_em.getTime()).toBeGreaterThan(depois.primeiro_chamado_em.getTime());
   });
+
+  it('exclui registros que já saíram da fila (ex.: testes)', async () => {
+    const a = await request(app).post('/api/fila').send(cliente());
+    const url = `/api/painel/fila/${a.body.id}`;
+    expect((await request(app).delete(url)).status).toBe(401);
+    // quem ainda está na fila não pode ser apagado por engano
+    expect((await request(app).delete(url).set(auth())).status).toBe(409);
+    await request(app).post(`${url}/status`).set(auth()).send({ status: 'atendido' });
+    expect((await request(app).delete(url).set(auth())).status).toBe(200);
+    const r = await request(app).get('/api/painel/relatorio').set(auth());
+    expect(r.body.resumo.grupos).toBe(0);
+    expect((await request(app).delete(url).set(auth())).status).toBe(409);
+  });
 });

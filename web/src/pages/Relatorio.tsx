@@ -136,6 +136,17 @@ export default function Relatorio() {
     setDe(inicio); setAte(fim); carregar(inicio, fim)
   }
 
+  async function excluir(e: EntradaRelatorio) {
+    const quando = new Date(e.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+    if (!window.confirm(`Excluir de vez o registro de ${e.nome} ${e.sobrenome} (${quando})?\nIsso não pode ser desfeito.`)) return
+    try {
+      await api(`/api/painel/fila/${e.id}`, { method: 'DELETE', token })
+      carregar(de, ate)
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : 'Erro')
+    }
+  }
+
   const r = dados?.resumo
   const fuso = dados?.periodo.fusoHorario ?? 'America/Sao_Paulo'
   const hora = (iso: string | null) =>
@@ -247,6 +258,7 @@ export default function Relatorio() {
                     <thead><tr>
                       <th>Nome</th><th>Pessoas</th><th>Entrou</th><th>Chamado</th><th>Saiu</th>
                       <th>Espera até chamada</th><th>Espera até entrar</th><th>Situação</th>
+                      <th className="nao-imprimir"></th>
                     </tr></thead>
                     <tbody>
                       {dados.entradas.map((e) => (
@@ -262,6 +274,11 @@ export default function Relatorio() {
                           <td>{duracao(e.espera_chamada)}</td>
                           <td>{duracao(e.espera_total)}</td>
                           <td>{ROTULO_STATUS[e.status]}</td>
+                          <td className="nao-imprimir">
+                            {e.status !== 'aguardando' && e.status !== 'chamado' && (
+                              <button className="botao secundario pequeno" title="Apagar registro (ex.: teste)" onClick={() => excluir(e)}>Excluir</button>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -277,6 +294,7 @@ export default function Relatorio() {
                   <li><strong>Chegou após a chamada:</strong> da primeira chamada até a recepção marcar “Chegou”.</li>
                   <li><strong>Mediana:</strong> metade dos grupos esperou menos que esse tempo. Ela é menos afetada por um caso isolado muito demorado do que a média.</li>
                   <li>Quem ainda está na fila, desistiu ou não veio não entra nas médias de “espera até entrar”.</li>
+                  <li>O botão “Excluir” apaga o registro de vez (use para cadastros de teste). Quem ainda está na fila não pode ser excluído por aqui.</li>
                   <li>Registros de antes desta versão não guardavam a primeira chamada: para quem foi chamado mais de uma vez, o tempo até a chamada aparece maior do que foi.</li>
                 </ul>
               </details>
