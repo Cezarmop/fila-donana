@@ -179,6 +179,20 @@ export function criarApp(avisarMudanca: () => void = () => {}) {
     res.json(entrada);
   });
 
+  app.delete('/api/painel/fila/:id', exigirRecepcao, async (req, res) => {
+    if (!uuid.safeParse(req.params.id).success) {
+      res.status(404).json({ erro: 'Registro não encontrado' });
+      return;
+    }
+    const ok = await fila.excluir(String(req.params.id));
+    if (!ok) {
+      res.status(409).json({ erro: 'Só dá para excluir quem já saiu da fila' });
+      return;
+    }
+    avisarMudanca();
+    res.json({ ok: true });
+  });
+
   // Relatório de estatísticas (só a recepção). Padrão: últimos 30 dias, contando hoje.
   app.get('/api/painel/relatorio', exigirRecepcao, async (req, res) => {
     const ate = req.query.ate ? data.safeParse(req.query.ate) : { success: true as const, data: hojeNoFuso() };

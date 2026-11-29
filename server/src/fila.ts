@@ -106,3 +106,15 @@ export async function mudarStatus(id: string, novo: Status): Promise<Entrada | n
   );
   return rows[0] ?? null;
 }
+
+/**
+ * Apaga um registro de vez (ex.: cadastros de teste, ou pedido de exclusão do titular pela LGPD).
+ * Só apaga quem já saiu da fila, para não sumir com alguém que está esperando.
+ */
+export async function excluir(id: string): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    `DELETE FROM entradas_fila WHERE id = $1 AND status NOT IN ('aguardando','chamado')`,
+    [id],
+  );
+  return (rowCount ?? 0) > 0;
+}
