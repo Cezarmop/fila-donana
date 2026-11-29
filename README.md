@@ -106,8 +106,22 @@ e podem levar ao banimento do número.
 
 Tabela `entradas_fila` (`server/src/schema.sql`): nome, sobrenome, telefone (E.164), pessoas, status
 (`aguardando` → `chamado` → `atendido` | `nao_compareceu`; ou `cancelado`), horários de entrada, chamada e
-finalização, número de chamadas e data do consentimento. Cada entrada tem um `token` secreto: só quem tem o link
+finalização, horário da primeira chamada (`primeiro_chamado_em`), número de chamadas e data do consentimento. Cada entrada tem um `token` secreto: só quem tem o link
 consegue ver ou cancelar a própria entrada, e o telefone nunca é exibido para o cliente.
+
+## Relatório de estatísticas (`/relatorio`)
+
+Só para o restaurante: usa o mesmo login do painel (`PAINEL_SENHA`) e é aberto pelo botão "Relatório".
+Filtra pela data de **entrada** na fila, no fuso `FUSO_HORARIO` (padrão `America/Sao_Paulo`), período de até 366 dias.
+
+- **Espera até ser chamado:** entrada → primeira chamada.
+- **Espera até entrar:** entrada → "Chegou"/"Sentou" (só atendidos).
+- **Chegou após a chamada:** primeira chamada → "Chegou".
+- Média, mediana, percentil 90 e máximo; taxas de não comparecimento e desistência; movimento por hora,
+  dia da semana e dia; lista de cada grupo; exportação em CSV (abre no Excel) e impressão.
+
+Limitação: antes da coluna `primeiro_chamado_em` só existia `chamado_em`, que guarda a **última** chamada.
+Para registros antigos de quem foi chamado mais de uma vez, a espera até a chamada aparece maior do que foi.
 
 ## Decisões e limitações conhecidas (bom material para o TCC)
 
@@ -115,4 +129,4 @@ consegue ver ou cancelar a própria entrada, e o telefone nunca é exibido para 
 - O mesmo telefone não entra duas vezes na fila ativa (ler o QR de novo devolve a mesma entrada).
 - Login do painel com uma senha única (`PAINEL_SENHA`) e token JWT de 14 h. Para vários funcionários, criar tabela de usuários.
 - **A fazer:** limitar requisições por IP no cadastro (anti-spam), política de retenção/exclusão dos dados (LGPD),
-  estimativa de tempo de espera, relatórios de tempo médio de espera.
+  estimativa de tempo de espera.

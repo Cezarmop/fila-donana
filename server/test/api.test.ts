@@ -122,3 +122,69 @@ describe('cadastro pela recepção', () => {
     expect(dup.status).toBe(409);
   });
 });
+
+describe('relatório de estatísticas', () => {
+  const auth = () => ({ Authorization: `Bearer ${tokenPainel}` });
+  // Fixa os horários para os números do relatório serem previsíveis (horário de Brasília = UTC-3).
+  const horarios = (id: string, criado: string, primeiro: string | null, fim: string | null) =>
+    pool.query(
+      `UPDATE entradas_fila SET criado_em = $2, primeiro_chamado_em = $3, chamado_em = $3, finalizado_em = $4 WHERE id = $1`,
+      [id, criado, primeiro, fim],
+    );
+
+  it('exige login e valida as datas', async () => {
+    expect((await request(app).get('/api/painel/relatorio')).status).toBe(401);
+    const r = (q: Record<string, string>) => request(app).get('/api/painel/relatorio').set(auth()).query(q);
+    expect((await r({ de: '29/11/2026' })).status).toBe(400);
+    expect((await r({ de: '2026-02-31', ate: '2026-03-31' })).status).toBe(400);
+    expect((await r({ de: '2026-11-10', ate: '2026-11-01' })).status).toBe(400);
+    expect((await r({ de: '2024-01-01', ate: '2026-01-01' })).status).toBe(400);
+    expect((await r({})).status).toBe(200);
+  });
+
+  it('calcula tempos de espera, taxas e agrupa por hora no fuso do restaurante', async () => {
+    const a = await request(app).post('/api/fila').send(cliente());
+    const b = await request(app).post('/api/fila').send(cliente({ nome: 'João', telefone: '48999990002', pessoas: 4 }));
+    const c = await request(app).post('/api/fila').send(cliente({ nome: 'Ana', telefone: '48999990003' }));
+    const d = await request(app).post('/api/fila').send(cliente({ nome: 'Fora', telefone: '48999990004' }));
+    await pool.query(`UPDATE entradas_fila SET status = 'atendido' WHERE id = ANY($1)`, [[a.body.id, b.body.id]]);
+    await pool.query(`UPDATE entradas_fila SET status = 'nao_compareceu' WHERE id = $1`, [c.body.id]);
+    // 20/11 às 19:00 em Brasília (22:00 UTC): esperou 10 min até a chamada e chegou 2 min depois
+    await horarios(a.body.id, '2026-11-20T22:00:00Z', '2026-11-20T22:10:00Z', '2026-11-20T22:12:00Z');
+    // 20/11 às 19:30: esperou 30 min e chegou 4 min depois
+    await horarios(b.body.id, '2026-11-20T22:30:00Z', '2026-11-20T23:00:00Z', '2026-11-20T23:04:00Z');
+    // 20/11 às 20:00: chamado após 20 min e não veio
+    await horarios(c.body.id, '2026-11-20T23:00:00Z', '2026-11-20T23:20:00Z', '2026-11-20T23:35:00Z');
+    // 21/11 às 00:30 em Brasília (03:30 UTC): fora do período pedido
+    await horarios(d.body.id, '2026-11-22T03:30:00Z', null, null);
+
+    const r = await request(app).get('/api/painel/relatorio').set(auth()).query({ de: '2026-11-20', ate: '2026-11-21' });
+    expect(r.status).toBe(200);
+    const { resumo } = r.body;
+    expect(resumo).toMatchObject({ grupos: 3, pessoas: 8, atendidos: 2, naoCompareceu: 1, cancelados: 0, aindaNaFila: 0 });
+    expect(resumo.taxaNaoCompareceu).toBeCloseTo(1 / 3);
+    expect(resumo.esperaChamada).toMatchObject({ media: 1200, mediana: 1200, max: 1800, n: 3 });
+    expect(resumo.esperaTotal).toMatchObject({ media: (720 + 2040) / 2, n: 2 });
+    expect(resumo.resposta).toMatchObject({ media: 180, n: 2 });
+    expect(r.body.porHora).toEqual([
+      { hora: 19, grupos: 2, pessoas: 6, espera_chamada_media: 1200 },
+      { hora: 20, grupos: 1, pessoas: 2, espera_chamada_media: 1200 },
+    ]);
+    expect(r.body.porDia.map((x: { dia: string }) => x.dia)).toEqual(['2026-11-20']);
+    expect(r.body.entradas.map((x: { nome: string }) => x.nome)).toEqual(['Ana', 'João', 'Maria']);
+    expect(r.body.entradas[0].telefone).toBeUndefined();
+  });
+
+  it('mede a espera até a PRIMEIRA chamada, mesmo chamando de novo', async () => {
+    const a = await request(app).post('/api/fila').send(cliente());
+    await request(app).post(`/api/painel/fila/${a.body.id}/chamar`).set(auth());
+    const { rows: [antes] } = await pool.query('SELECT primeiro_chamado_em FROM entradas_fila WHERE id = $1', [a.body.id]);
+    await new Promise((ok) => setTimeout(ok, 20));
+    await request(app).post(`/api/painel/fila/${a.body.id}/chamar`).set(auth());
+    const { rows: [depois] } = await pool.query(
+      'SELECT primeiro_chamado_em, chamado_em, vezes_chamado FROM entradas_fila WHERE id = $1', [a.body.id]);
+    expect(depois.vezes_chamado).toBe(2);
+    expect(depois.primeiro_chamado_em).toEqual(antes.primeiro_chamado_em);
+    expect(depois.chamado_em.getTime()).toBeGreaterThan(depois.primeiro_chamado_em.getTime());
+  });
+});

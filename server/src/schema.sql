@@ -27,3 +27,13 @@ CREATE INDEX IF NOT EXISTS idx_entradas_status_criado ON entradas_fila (status, 
 -- e a coluna "origem" registra quem fez o cadastro (útil para métricas do TCC).
 ALTER TABLE entradas_fila ALTER COLUMN telefone DROP NOT NULL;
 ALTER TABLE entradas_fila ADD COLUMN IF NOT EXISTS origem VARCHAR(10) NOT NULL DEFAULT 'qr';
+
+-- v3: relatório de estatísticas.
+-- "chamado_em" guarda a ÚLTIMA chamada (é sobrescrito no "Chamar de novo"); para medir
+-- o tempo de espera precisamos da PRIMEIRA chamada, que passa a ficar em "primeiro_chamado_em".
+-- Para registros antigos não há como saber a primeira chamada: copiamos "chamado_em", que só
+-- é exato quando a pessoa foi chamada uma vez (vezes_chamado = 1).
+ALTER TABLE entradas_fila ADD COLUMN IF NOT EXISTS primeiro_chamado_em TIMESTAMPTZ;
+UPDATE entradas_fila SET primeiro_chamado_em = chamado_em
+ WHERE primeiro_chamado_em IS NULL AND chamado_em IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_entradas_criado ON entradas_fila (criado_em);

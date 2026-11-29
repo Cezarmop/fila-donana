@@ -14,6 +14,8 @@ export const config = {
   webUrl: process.env.WEB_URL ?? 'http://localhost:5173',
   // Pasta do site compilado; se não for definida, usa ../../web/dist (relativo a dist/)
   webDist: process.env.WEB_DIST || undefined,
+  // Fuso usado no relatório para separar dias e horas (IANA). Florianópolis/SC = America/Sao_Paulo.
+  fusoHorario: process.env.FUSO_HORARIO || 'America/Sao_Paulo',
   restauranteNome: process.env.RESTAURANTE_NOME ?? "Don'Ana",
   whatsapp: {
     modo: (process.env.WHATSAPP_MODO ?? 'link') as 'link' | 'cloud_api',
